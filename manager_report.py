@@ -16,6 +16,7 @@
 """
 import argparse
 import json
+import re
 import statistics
 from collections import Counter, defaultdict
 from datetime import date
@@ -32,7 +33,6 @@ AGENT_BY_ID = {
     "5110608275": "andrei_s",
     "7289441632": "cathie",
     "7955379769": "elena",
-    "8098672082": "fbp_support",
     "311830983": "alena",
 }
 
@@ -43,6 +43,7 @@ SHARED_LABEL = "RemozoSupport*"
 
 # Один человек под разными адресами.
 ALIAS = {"cathie@remozo.com": "cathie"}
+_EMAIL_RE = re.compile(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", re.IGNORECASE)
 
 
 def op_identity(m: dict) -> str | None:
@@ -52,11 +53,15 @@ def op_identity(m: dict) -> str | None:
     # Личная почта самая точная: у chatapp author_id общий на всю поддержку,
     # а operator_email указывает на конкретного сотрудника.
     for k in ("operator_email", "author_id", "author"):
+        # Имя входящего автора может быть почтой или ником клиента; это не
+        # подтверждает, что он сотрудник поддержки.
+        if k == "author" and m.get("direction") == "inbound":
+            continue
         v = m.get(k)
         if not isinstance(v, str):
             continue
         v = v.strip().lower()
-        if "@" in v and not v.startswith("@"):
+        if _EMAIL_RE.fullmatch(v):
             return ALIAS.get(v, v)
     aid = str(m.get("author_id") or "").strip()
     if aid in AGENT_BY_ID:
@@ -263,6 +268,29 @@ def main():
         print("\nодин человек под несколькими доменами:")
         for k, v in multi.items():
             print(f"  {k}: {dict(v)}")
+
+    # Отдельная метрика по правилу атрибуции диалога. Для E tickets.count может
+    # быть больше единицы: все тикеты одного диалога получает первый ответивший.
+    with get_session() as db:
+        ticket_rows = db.execute(text("""
+            SELECT d.first_operator_login, d.first_operator_status,
+                   COUNT(DISTINCT d.id) AS dialogs, SUM(t.count) AS tickets
+            FROM tickets t
+            JOIN dialogs d ON d.id = t.dialog_id
+            WHERE t.methodology = 'E'
+              AND t.dialog_date >= :df AND t.dialog_date < :dt
+              AND NOT EXISTS (SELECT 1 FROM shadow_duplicate_dialogs s
+                              WHERE s.dialog_id = d.id)
+            GROUP BY d.first_operator_login, d.first_operator_status
+            ORDER BY tickets DESC
+        """), {"df": lo.isoformat(), "dt": hi.isoformat()}).fetchall()
+    print("\nтикеты по первому ответившему в диалоге (методология E):")
+    print(f"{'оператор / статус':32s} {'диалогов':>9s} {'тикетов':>8s}")
+    for who, status, dialog_count, ticket_count in ticket_rows:
+        label = who or f"не определён: {status or 'не рассчитано'}"
+        print(f"{label[:32]:32s} {dialog_count:9d} {ticket_count:8d}")
+    print(f"{'ИТОГО':32s} {sum(r[2] for r in ticket_rows):9d} "
+          f"{sum(r[3] for r in ticket_rows):8d}")
 
 
 if __name__ == "__main__":

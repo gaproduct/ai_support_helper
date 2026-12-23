@@ -55,11 +55,14 @@ EXCLUDE_CHATNAME_RE = re.compile(r"Wallet\s+\S+\s+transactions", re.I)
 
 # fc1e4ebf = чат «Т-банк х МэйдТаск»: Т-банк — наш платёжный провайдер, не заказчик.
 # -1003897709344 = чат «Remozo Payments»: служебный чат с провайдером, не заказчик.
+# -1003922942081 = «Walt (ex. Wallet) transactions»: автоматический лог транзакций.
 INTERNAL_CLIENT_PREFIXES: tuple[str, ...] = (
     "25ee7201",
     "ed3c0fcd",
     "fc1e4ebf",
     "-1003897709344",
+    "-1003922942081",
+    "12d67933",  # Efficient - Банк 131 2.0: служебный чат провайдера
 )
 
 BROADCAST_KEYWORDS: tuple[str, ...] = (

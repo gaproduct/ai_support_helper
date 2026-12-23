@@ -80,7 +80,16 @@ class Dialog(Base):
     client_id = Column(String(512), nullable=False, index=True)
     source = Column(String(32), nullable=False)  # "flomni" | "telegram" | "gmail" | "chatapp"
     messages_text = Column(Text, default="")     # accumulated conversation text (flat)
-    messages_json = Column(Text)                  # JSON-массив сообщений (только ChatApp)
+    messages_json = Column(Text)                  # JSON-массив сообщений Flomni / ChatApp
+    # Первый опознанный сотрудник, ответивший после обращения клиента.
+    # Это атрибуция диалога для отчёта, а не назначение в ChatApp.
+    first_operator_id = Column(String(320), index=True)
+    first_operator_login = Column(String(128), index=True)
+    first_operator_at = Column(DateTime(timezone=True))
+    first_operator_message_id = Column(String(255))
+    first_operator_message_index = Column(Integer)  # позиция в messages_json, с нуля
+    first_operator_status = Column(String(32))
+    first_operator_computed_at = Column(DateTime(timezone=True))
     started_at = Column(String(64))
     finished_at = Column(String(64))
     processed = Column(Boolean, default=False, nullable=False, index=True)  # AI analysis done

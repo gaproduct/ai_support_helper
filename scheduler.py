@@ -14,7 +14,7 @@ Jobs:
   - company_attribution : every 24 hours at 05:00 UTC  (email extract → Superset resolve
                           → group-name override)
   - compute_metrics     : every 24 hours at 06:00 UTC  (tickets → fine subcategory →
-                          resolution metrics, скользящее окно последних дней)
+                          resolution metrics → first operator, скользящее окно)
 
 The FastAPI webhook server (webhook_flomni.py) runs as a separate process
 via uvicorn (see docker-compose.yml).
@@ -30,6 +30,7 @@ import ai_analysis
 import chatapp_history
 import company_attribution
 import compute_fine_subcategory
+import compute_first_operator
 import compute_resolution_metrics
 import compute_tickets
 import dialog_index
@@ -57,7 +58,7 @@ _METRICS_WINDOW_DAYS = 7
 
 
 def compute_metrics() -> None:
-    """Финальные стадии пайплайна: тикеты, подкатегории, метрики решения."""
+    """Финальные стадии пайплайна, включая ответственного за диалог."""
     hi = date.today()
     lo = hi - timedelta(days=_METRICS_WINDOW_DAYS)
     lo_s, hi_s = lo.isoformat(), hi.isoformat()
@@ -73,6 +74,11 @@ def compute_metrics() -> None:
     log.info(
         "compute_metrics: диалогов=%d, инцидентов=%d", n_dialogs, n_incidents
     )
+
+    operator_counts = compute_first_operator.compute(
+        lo_s, hi_s, include_recent_updates=True
+    )
+    log.info("compute_metrics: первый оператор: %s", dict(operator_counts))
 
 
 def main() -> None:
@@ -130,7 +136,7 @@ def main() -> None:
         compute_metrics,
         trigger=CronTrigger(hour=6, minute=0),
         id="compute_metrics",
-        name="Tickets + fine subcategory + resolution metrics",
+        name="Tickets + fine subcategory + resolution metrics + first operator",
         misfire_grace_time=_MISFIRE_GRACE,
         coalesce=True,
     )

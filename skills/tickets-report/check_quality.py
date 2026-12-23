@@ -106,7 +106,9 @@ with engine.connect() as c:
           AND (d.client_id::text LIKE '25ee7201%'
                OR d.client_id::text LIKE 'ed3c0fcd%'
                OR d.client_id::text LIKE 'fc1e4ebf%'
-               OR d.client_id::text = '-1003897709344')
+               OR d.client_id::text LIKE '12d67933%'
+               OR d.client_id::text = '-1003897709344'
+               OR d.client_id::text = '-1003922942081')
         ORDER BY t.dialog_id
     """), P))
     print("   count:", len(rows))

@@ -124,6 +124,8 @@ def _parse_message(msg: dict) -> dict:
         "type":       "text",                       # Flomni не размечает медиа отдельно
         "author":     originator.get("name") or "",
         "author_id":  originator.get("id") or "",
+        "author_service": originator.get("service") or "",
+        "operator_is_bot": originator.get("service") == "bots",
         "message_id": msg.get("mid") or msg.get("id") or "",
     }
 
